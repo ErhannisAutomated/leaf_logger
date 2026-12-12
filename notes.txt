@@ -1,0 +1,7 @@
+watts
+speed
+  acc?
+soc
+  (why different than dashboard?)
+battery temp
+outside temp
