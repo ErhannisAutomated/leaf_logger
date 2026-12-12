@@ -99,14 +99,16 @@ class MainActivity : AppCompatActivity() {
         val c = l.cells
         return buildString {
             appendLine("Power     ${f(p?.powerKw, 2, "kW")}")
-            appendLine("Pack      ${f(p?.voltage, 2, "V")}   ${f(p?.current, 2, "A")}")
+            appendLine("Pack      ${f(p?.voltage, 2, "V")}   ${f(p?.current, 2, "A")} (unverified)")
             appendLine("SOC (LBC) ${f(p?.socPct, 2, "%")}")
-            appendLine("Hx        ${f(p?.hxPct, 2, "%")}   ${f(p?.ah, 2, "Ah")}")
+            appendLine("12V batt  ${f(p?.v12, 2, "V")}")
+            val h = l.health
+            appendLine("SOH/Hx    ${f(h?.sohPct, 2, "%")} / ${f(h?.hxPct, 2, "%")}   ${f(h?.ah, 1, "Ah")}")
             appendLine("Speed GPS ${f(l.gpsSpeedKmh, 1, "km/h")}")
             appendLine("Temps     ${l.temps?.joinToString(" ") { it?.let { t -> "$t°C" } ?: "—" } ?: "—"}")
             if (c != null) {
                 appendLine("Cells     ${c.min}–${c.max} mV (Δ ${c.max - c.min})")
-                appendLine("Σ cells   ${f(c.sumVolts, 2, "V")}  ← should match pack V")
+                appendLine("Σ cells   ${f(c.sumVolts, 2, "V")}  2102: ${f(c.packVolts, 2, "V")}  ← should match pack V")
             } else {
                 appendLine("Cells     —")
             }

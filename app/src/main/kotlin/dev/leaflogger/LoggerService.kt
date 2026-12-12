@@ -45,18 +45,18 @@ class LoggerService : Service() {
         private const val PACK_PERIOD_MS = 500L
         private const val TEMPS_EVERY = 10       // polls
         private const val CELLS_EVERY = 20       // polls
-        private const val EXPLORE_EVERY = 120    // polls (~1 min)
+        private const val HEALTH_EVERY = 120     // polls (~1 min); 21 61 is a long (~330 byte) reply
 
         /**
-         * Requests logged raw only (no decoder yet), so their layouts can be worked out
-         * from real data later. Negative replies are harmless.
+         * Every request this app sends to the car. All are service 0x21 (read data by local
+         * identifier) to the battery controller, and all are polled by OVMS and/or Battery-Emulator.
+         * Do not add other services (10, 27, 2E, 31, 3B, 14...) here: those change ECU state.
          */
-        private val EXPLORE = listOf(
-            Ecus.LBC to "2103",
-            Ecus.LBC to "2105",
-            Ecus.LBC to "2106",
-            Ecus.LBC to "2161",
-        )
+        const val REQ_PACK = "2101"
+        const val REQ_CELLS = "2102"
+        const val REQ_TEMPS = "2104"
+        const val REQ_SHUNTS = "2106" // cell balancing; logged raw only
+        const val REQ_HEALTH = "2161"
 
         fun start(context: Context, address: String) {
             val i = Intent(context, LoggerService::class.java).putExtra(EXTRA_ADDRESS, address)
@@ -188,7 +188,7 @@ class LoggerService : Service() {
         while (scope.isActive) {
             val start = System.currentTimeMillis()
 
-            val packReply = ask(Ecus.LBC, "2101")
+            val packReply = ask(Ecus.LBC, REQ_PACK)
             val pack = LeafDecoders.pack(packReply)
             if (pack == null) {
                 noReplyStreak++
@@ -200,9 +200,13 @@ class LoggerService : Service() {
 
             var temps = live.temps
             var cells = live.cells
-            if (pack != null && cycle % TEMPS_EVERY == 0L) temps = LeafDecoders.temps(ask(Ecus.LBC, "2104")) ?: temps
-            if (pack != null && cycle % CELLS_EVERY == 0L) cells = LeafDecoders.cells(ask(Ecus.LBC, "2102")) ?: cells
-            if (pack != null && cycle % EXPLORE_EVERY == 0L) for ((ecu, req) in EXPLORE) ask(ecu, req)
+            var health = live.health
+            if (pack != null && cycle % TEMPS_EVERY == 0L) temps = LeafDecoders.temps(ask(Ecus.LBC, REQ_TEMPS)) ?: temps
+            if (pack != null && cycle % CELLS_EVERY == 0L) cells = LeafDecoders.cells(ask(Ecus.LBC, REQ_CELLS)) ?: cells
+            if (pack != null && cycle % HEALTH_EVERY == 0L) {
+                health = LeafDecoders.health(ask(Ecus.LBC, REQ_HEALTH)) ?: health
+                ask(Ecus.LBC, REQ_SHUNTS)
+            }
 
             val loc = lastLocation?.takeIf { start - it.time < 5_000 }
             val hz = if (lastStart > 0) 1000.0 / (start - lastStart) else null
@@ -212,6 +216,7 @@ class LoggerService : Service() {
                 pack = pack,
                 cells = cells,
                 temps = temps,
+                health = health,
                 gpsSpeedKmh = loc?.takeIf { it.hasSpeed() }?.speed?.let { it * 3.6 },
                 pollHz = hz,
             )

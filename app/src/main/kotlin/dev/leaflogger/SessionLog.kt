@@ -14,6 +14,7 @@ data class Live(
     val pack: LeafDecoders.Pack? = null,
     val cells: LeafDecoders.Cells? = null,
     val temps: List<Int?>? = null,
+    val health: LeafDecoders.Health? = null,
     val gpsSpeedKmh: Double? = null,
     val pollHz: Double? = null,
 )
@@ -41,8 +42,9 @@ class SessionLog(context: Context) {
 
         val DATA_HEADER = listOf(
             "epoch_ms", "time", "gps_speed_kmh", "lat", "lon", "gps_accuracy_m",
-            "pack_v", "pack_a", "power_kw", "soc_pct", "hx_pct", "ah",
-            "cell_min_mv", "cell_max_mv", "cell_avg_mv", "cell_sum_v",
+            "pack_v", "pack_a", "power_kw", "soc_pct", "v12",
+            "cell_min_mv", "cell_max_mv", "cell_avg_mv", "cell_sum_v", "pack_v_2102",
+            "hx_pct", "soh_pct", "ah",
             "temp1_c", "temp2_c", "temp3_c", "temp4_c",
         ).joinToString(",")
     }
@@ -73,12 +75,14 @@ class SessionLog(context: Context) {
         fun f(v: Double?, digits: Int) = v?.let { "%.${digits}f".format(Locale.US, it) } ?: ""
         val p = live.pack
         val c = live.cells
+        val h = live.health
         val t = live.temps ?: emptyList()
         val cols = listOf(
             live.timeMs.toString(), timeFmt.format(Date(live.timeMs)),
             f(live.gpsSpeedKmh, 1), f(lat, 6), f(lon, 6), accuracy?.let { "%.0f".format(Locale.US, it) } ?: "",
-            f(p?.voltage, 2), f(p?.current, 2), f(p?.powerKw, 2), f(p?.socPct, 2), f(p?.hxPct, 2), f(p?.ah, 2),
-            c?.min?.toString() ?: "", c?.max?.toString() ?: "", f(c?.avg, 1), f(c?.sumVolts, 2),
+            f(p?.voltage, 2), f(p?.current, 2), f(p?.powerKw, 2), f(p?.socPct, 2), f(p?.v12, 2),
+            c?.min?.toString() ?: "", c?.max?.toString() ?: "", f(c?.avg, 1), f(c?.sumVolts, 2), f(c?.packVolts, 2),
+            f(h?.hxPct, 2), f(h?.sohPct, 2), f(h?.ah, 2),
         ) + (0 until 4).map { t.getOrNull(it)?.toString() ?: "" }
         data.write(cols.joinToString(",") + "\n")
         data.flush()
