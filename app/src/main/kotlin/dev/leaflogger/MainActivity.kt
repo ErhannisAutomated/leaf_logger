@@ -104,7 +104,9 @@ class MainActivity : AppCompatActivity() {
             appendLine("12V batt  ${f(p?.v12, 2, "V")}")
             val h = l.health
             appendLine("SOH/Hx    ${f(h?.sohPct, 2, "%")} / ${f(h?.hxPct, 2, "%")}   ${f(h?.ah, 1, "Ah")}")
-            appendLine("Speed GPS ${f(l.gpsSpeedKmh, 1, "km/h")}")
+            appendLine("Speed     ${f(l.speedKmh, 1, "km/h")}   GPS ${f(l.gpsSpeedKmh, 1, "km/h")}")
+            appendLine("Motor     ${f(l.motorKw, 2, "kW")}")
+            appendLine("Outside   ${f(l.ambientC, 1, "°C")}")
             appendLine("Temps     ${l.temps?.joinToString(" ") { it?.let { t -> "$t°C" } ?: "—" } ?: "—"}")
             if (c != null) {
                 appendLine("Cells     ${c.min}–${c.max} mV (Δ ${c.max - c.min})")

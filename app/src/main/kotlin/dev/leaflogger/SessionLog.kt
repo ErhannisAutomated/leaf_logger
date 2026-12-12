@@ -15,6 +15,9 @@ data class Live(
     val cells: LeafDecoders.Cells? = null,
     val temps: List<Int?>? = null,
     val health: LeafDecoders.Health? = null,
+    val speedKmh: Double? = null,
+    val motorKw: Double? = null,
+    val ambientC: Double? = null,
     val gpsSpeedKmh: Double? = null,
     val pollHz: Double? = null,
 )
@@ -41,7 +44,8 @@ class SessionLog(context: Context) {
         fun dir(context: Context) = File(context.getExternalFilesDir(null), "logs").apply { mkdirs() }
 
         val DATA_HEADER = listOf(
-            "epoch_ms", "time", "gps_speed_kmh", "lat", "lon", "gps_accuracy_m",
+            "epoch_ms", "time", "speed_kmh", "motor_kw", "ambient_c",
+            "gps_speed_kmh", "lat", "lon", "gps_accuracy_m",
             "pack_v", "pack_a", "power_kw", "soc_pct", "v12",
             "cell_min_mv", "cell_max_mv", "cell_avg_mv", "cell_sum_v", "pack_v_2102",
             "hx_pct", "soh_pct", "ah",
@@ -79,6 +83,7 @@ class SessionLog(context: Context) {
         val t = live.temps ?: emptyList()
         val cols = listOf(
             live.timeMs.toString(), timeFmt.format(Date(live.timeMs)),
+            f(live.speedKmh, 1), f(live.motorKw, 2), f(live.ambientC, 1),
             f(live.gpsSpeedKmh, 1), f(lat, 6), f(lon, 6), accuracy?.let { "%.0f".format(Locale.US, it) } ?: "",
             f(p?.voltage, 2), f(p?.current, 2), f(p?.powerKw, 2), f(p?.socPct, 2), f(p?.v12, 2),
             c?.min?.toString() ?: "", c?.max?.toString() ?: "", f(c?.avg, 1), f(c?.sumVolts, 2), f(c?.packVolts, 2),

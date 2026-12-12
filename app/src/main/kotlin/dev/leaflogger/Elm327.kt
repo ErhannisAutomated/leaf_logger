@@ -20,6 +20,7 @@ data class Reply(val raw: String, val payload: ByteArray?, val error: String?) {
     fun u8(i: Int): Int = payload!![i].toInt() and 0xFF
     fun u16(i: Int): Int = (u8(i) shl 8) or u8(i + 1)
     fun u24(i: Int): Int = (u8(i) shl 16) or (u8(i + 1) shl 8) or u8(i + 2)
+    fun s16(i: Int): Int = u16(i).toShort().toInt()
     fun s32(i: Int): Int = (u8(i) shl 24) or (u8(i + 1) shl 16) or (u8(i + 2) shl 8) or u8(i + 3)
     val size get() = payload?.size ?: 0
 }
@@ -49,6 +50,15 @@ class Elm327(private val io: BleSerial, private val traffic: (String) -> Unit) {
         expectOk("ATH1")   // show CAN ids (we need them to pick out the ECU's frames)
         expectOk("ATSP6")  // ISO 15765-4, 11-bit, 500 kbps
         expectOk("ATCAF1") // CAN auto-formatting
+        // The Leaf's modules need flow control frames sent to the request id, not the ELM default.
+        // FCSH must be set before FCSM1; select() keeps it pointed at the current module.
+        expectOk("ATFCSH${Ecus.LBC.requestId}")
+        expectOk("ATFCSD300000")
+        expectOk("ATFCSM1")
+        // Receive filter: id & 7DE == 79A passes 79A (VCM), 7BB (LBC) and also 79B/7BA, which
+        // never reply to us. Reply parsing also checks the exact responder id.
+        expectOk("ATCF79A")
+        expectOk("ATCM7DE")
         currentEcu = null
         return id.replace("ATZ", "").trim()
     }
@@ -56,11 +66,7 @@ class Elm327(private val io: BleSerial, private val traffic: (String) -> Unit) {
     private suspend fun select(ecu: Ecu) {
         if (currentEcu == ecu) return
         expectOk("ATSH${ecu.requestId}")
-        // The Leaf's modules need flow control frames sent to the request id, not the ELM default.
         expectOk("ATFCSH${ecu.requestId}")
-        expectOk("ATFCSD300000")
-        expectOk("ATFCSM1")
-        expectOk("ATCRA${ecu.responseId}") // only listen to this module's replies
         currentEcu = ecu
     }
 

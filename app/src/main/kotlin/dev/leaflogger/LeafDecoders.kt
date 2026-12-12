@@ -81,4 +81,21 @@ object LeafDecoders {
         } else null
         return Health(hx, soh, ah)
     }
+
+    // ---- VCM (797 -> 79A), service 22 read-data-by-identifier ----
+    // Source: pbutterworth/py-nissan-leaf-obd-ble 0.1.2, commands.py + decoders.py.
+    // Payload = 62, PID hi, PID lo, value...
+    // That library sends 10 C0 (diagnostic session) before these; we deliberately do not.
+
+    private fun vcmOk(r: Reply, pid: Int, minSize: Int) =
+        r.ok && r.size >= minSize && r.u8(0) == 0x62 && r.u16(1) == pid
+
+    /** 22 12 1A: vehicle speed, s16 /10 km/h. */
+    fun speedKmh(r: Reply): Double? = if (vcmOk(r, 0x121A, 5)) r.s16(3) / 10.0 else null
+
+    /** 22 11 46: traction motor power, s16 x 40 W. */
+    fun motorPowerKw(r: Reply): Double? = if (vcmOk(r, 0x1146, 5)) r.s16(3) * 40 / 1000.0 else null
+
+    /** 22 11 5D: ambient temperature, u8 / 2 - 40 °C. */
+    fun ambientC(r: Reply): Double? = if (vcmOk(r, 0x115D, 4)) r.u8(3) / 2.0 - 40 else null
 }

@@ -58,6 +58,13 @@ class LoggerService : Service() {
         const val REQ_SHUNTS = "2106" // cell balancing; logged raw only
         const val REQ_HEALTH = "2161"
 
+        // Service 0x22 (read data by identifier) to the VCM; see LeafDecoders for the source.
+        const val REQ_SPEED = "22121A"
+        const val REQ_MOTOR_POWER = "221146"
+        const val REQ_AMBIENT = "22115D"
+        /** Stop asking the VCM after this many failures in a row with no success yet. */
+        private const val VCM_GIVE_UP = 5
+
         fun start(context: Context, address: String) {
             val i = Intent(context, LoggerService::class.java).putExtra(EXTRA_ADDRESS, address)
             ContextCompat.startForegroundService(context, i)
@@ -179,6 +186,9 @@ class LoggerService : Service() {
         var live = Live()
         var noReplyStreak = 0
         var lastStart = 0L
+        var vcmEnabled = true
+        var vcmEverOk = false
+        var vcmFailStreak = 0
         // A dropped BLE link makes query() throw IOException, which ends this loop and reconnects.
         suspend fun ask(ecu: Ecu, req: String): Reply {
             val r = elm.query(ecu, req)
@@ -208,6 +218,23 @@ class LoggerService : Service() {
                 ask(Ecus.LBC, REQ_SHUNTS)
             }
 
+            var speed: Double? = null
+            var motorKw: Double? = null
+            var ambient = live.ambientC
+            if (pack != null && vcmEnabled) {
+                val speedReply = ask(Ecus.VCM, REQ_SPEED)
+                speed = LeafDecoders.speedKmh(speedReply)
+                motorKw = LeafDecoders.motorPowerKw(ask(Ecus.VCM, REQ_MOTOR_POWER))
+                if (cycle % TEMPS_EVERY == 0L) ambient = LeafDecoders.ambientC(ask(Ecus.VCM, REQ_AMBIENT)) ?: ambient
+                if (speed != null) {
+                    vcmEverOk = true
+                    vcmFailStreak = 0
+                } else if (!vcmEverOk && ++vcmFailStreak >= VCM_GIVE_UP) {
+                    vcmEnabled = false
+                    status("VCM not answering speed requests (${speedReply.error ?: "?"}); logging battery only.")
+                }
+            }
+
             val loc = lastLocation?.takeIf { start - it.time < 5_000 }
             val hz = if (lastStart > 0) 1000.0 / (start - lastStart) else null
             lastStart = start
@@ -217,6 +244,9 @@ class LoggerService : Service() {
                 cells = cells,
                 temps = temps,
                 health = health,
+                speedKmh = speed,
+                motorKw = motorKw,
+                ambientC = ambient,
                 gpsSpeedKmh = loc?.takeIf { it.hasSpeed() }?.speed?.let { it * 3.6 },
                 pollHz = hz,
             )

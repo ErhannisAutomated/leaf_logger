@@ -20,6 +20,10 @@ Logs live in `Android/data/dev.leaflogger/files/logs/` (also reachable via Studi
 ## What the app sends to the car
 Only service `0x21` (read data by local identifier) requests to the battery controller (79B → 7BB):
 `2101`, `2102`, `2104`, `2106`, `2161`, all of which are polled by OVMS and/or Battery-Emulator.
+Plus service `0x22` (read data by identifier) requests to the VCM (797 → 79A): `22121A` speed,
+`221146` motor power, `22115D` ambient temperature, from pbutterworth/py-nissan-leaf-obd-ble.
+That library sends `10 C0` (diagnostic session) to the VCM first; this app deliberately does not, and stops
+asking the VCM if it never answers.
 Everything else is `AT` commands, which configure the adapter itself and are not sent onto the CAN bus.
 Never add services `10`, `27`, `2E`, `31`, `3B`, `14`: those change ECU state (Battery-Emulator's SOH-reset uses `10 C0`, `27`, `31 03`).
 
@@ -33,7 +37,9 @@ Never add services `10`, `27`, `2E`, `31`, `3B`, `14`: those change ECU state (B
 | Temperatures | `2104` 3 bytes/sensor, °C in 3rd | OVMS + Battery-Emulator agree |
 | Hx, SOH, Ah | `2161` [2..3] /100, [4..5] /100, [14..17] /10000 | Battery-Emulator (OVMS agrees on SOH) |
 | Current | `2101` [2..5] s32 /1024 | **unverified**; both projects use broadcast `1DB` instead (EV-CAN, probably not visible to an ELM327) |
-| Speed | phone GPS | — |
-| Outside temp, dash SOC | — | not yet |
+| Speed | VCM `22121A` [3..4] s16 /10 km/h; phone GPS as backup | py-nissan-leaf-obd-ble |
+| Motor power | VCM `221146` [3..4] s16 ×40 W | py-nissan-leaf-obd-ble |
+| Outside temp | VCM `22115D` [3] /2 − 40 °C | py-nissan-leaf-obd-ble |
+| Dash SOC | — | not yet |
 
 Sources: OVMS v3 `vehicle_nissanleaf.cpp`, dalathegreat/Battery-Emulator `NISSAN-LEAF-BATTERY.cpp`.
